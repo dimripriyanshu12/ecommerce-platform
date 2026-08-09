@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
@@ -5,7 +6,6 @@ import { useCart } from "../context/CartContext";
 
 function Checkout() {
   const navigate = useNavigate();
-
   const { cart, totalPrice, clearCart } = useCart();
 
   const [form, setForm] = useState({
@@ -38,6 +38,7 @@ function Checkout() {
       const script = document.createElement("script");
 
       script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
 
       script.onload = () => resolve(true);
       script.onerror = () => resolve(false);
@@ -65,45 +66,68 @@ function Checkout() {
       setLoading(true);
       setError("");
 
-      // Load Razorpay
+      // =========================
+      // COD
+      // =========================
+      if (paymentMethod === "COD") {
+        const orderItems = cart.map((item) => ({
+          product: item._id,
+          name: item.name,
+          image: item.image,
+          price: item.price,
+          quantity: item.quantity,
+        }));
+
+        await api.post(
+          "/orders",
+          {
+            items: orderItems,
+            totalPrice,
+            shippingAddress: form,
+            paymentMethod: "COD",
+            paymentStatus: "Pending",
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        clearCart();
+        navigate("/orders");
+        return;
+      }
+
+      // =========================
+      // RAZORPAY SCRIPT
+      // =========================
       const razorpayLoaded = await loadRazorpay();
 
       if (!razorpayLoaded) {
-        setError("Razorpay failed to load.");
+        setError("Razorpay failed to load. Please try again.");
         setLoading(false);
         return;
       }
 
-      // Create Razorpay order on backend
-      if (paymentMethod === "COD") {
-  const orderItems = cart.map((item) => ({
-    product: item._id,
-    name: item.name,
-    image: item.image,
-    price: item.price,
-    quantity: item.quantity,
-  }));
+      // =========================
+      // RAZORPAY KEY CHECK
+      // =========================
+      const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
 
-  await api.post(
-    "/orders",
-    {
-      items: orderItems,
-      totalPrice,
-      shippingAddress: form,
-      paymentMethod: "COD",
-      paymentStatus: "Pending",
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+      console.log("Razorpay Key:", razorpayKey);
 
-  clearCart();
-  navigate("/orders");
-  return;
-}
+      if (!razorpayKey) {
+        setError(
+          "Razorpay Key ID is missing. Please check Vercel Environment Variables."
+        );
+        setLoading(false);
+        return;
+      }
+
+      // =========================
+      // CREATE RAZORPAY ORDER
+      // =========================
       const paymentResponse = await api.post(
         "/payment/create-order",
         {
@@ -113,16 +137,18 @@ function Checkout() {
           headers: {
             Authorization: `Bearer ${token}`,
           },
-        },
+        }
       );
 
       const razorpayOrder = paymentResponse.data.order;
 
       console.log("Razorpay Order:", razorpayOrder);
-      console.log("Razorpay Key:", import.meta.env.VITE_RAZORPAY_KEY_ID);
 
+      // =========================
+      // RAZORPAY OPTIONS
+      // =========================
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        key: razorpayKey,
 
         amount: razorpayOrder.amount,
 
@@ -145,21 +171,21 @@ function Checkout() {
 
         handler: async function (response) {
           try {
-            // Verify payment
+            // =========================
+            // VERIFY PAYMENT
+            // =========================
             const verifyResponse = await api.post(
               "/payment/verify",
               {
                 razorpay_order_id: response.razorpay_order_id,
-
                 razorpay_payment_id: response.razorpay_payment_id,
-
                 razorpay_signature: response.razorpay_signature,
               },
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
                 },
-              },
+              }
             );
 
             if (!verifyResponse.data.success) {
@@ -168,7 +194,9 @@ function Checkout() {
               return;
             }
 
-            // Create application order
+            // =========================
+            // CREATE APPLICATION ORDER
+            // =========================
             const orderItems = cart.map((item) => ({
               product: item._id,
               name: item.name,
@@ -183,18 +211,18 @@ function Checkout() {
                 items: orderItems,
                 totalPrice,
                 shippingAddress: form,
-
                 paymentMethod: "Razorpay",
-
-                razorpayPaymentId: response.razorpay_payment_id,
-
-                razorpayOrderId: response.razorpay_order_id,
+                paymentStatus: "Paid",
+                razorpayPaymentId:
+                  response.razorpay_payment_id,
+                razorpayOrderId:
+                  response.razorpay_order_id,
               },
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
                 },
-              },
+              }
             );
 
             clearCart();
@@ -203,12 +231,12 @@ function Checkout() {
           } catch (error) {
             console.error(
               "Payment/Order Error:",
-              error.response?.data || error.message,
+              error.response?.data || error.message
             );
 
             setError(
               error.response?.data?.message ||
-                "Payment verification or order creation failed.",
+                "Payment verification or order creation failed."
             );
           } finally {
             setLoading(false);
@@ -222,13 +250,17 @@ function Checkout() {
         },
       };
 
+      // =========================
+      // OPEN RAZORPAY
+      // =========================
       const razorpay = new window.Razorpay(options);
 
       razorpay.on("payment.failed", function (response) {
         console.error("Payment Failed:", response);
 
         setError(
-          response.error?.description || "Payment failed. Please try again.",
+          response.error?.description ||
+            "Payment failed. Please try again."
         );
 
         setLoading(false);
@@ -238,20 +270,28 @@ function Checkout() {
     } catch (error) {
       console.error(
         "Payment Start Error:",
-        error.response?.data || error.message,
+        error.response?.data || error.message
       );
 
-      setError(error.response?.data?.message || "Failed to start payment.");
+      setError(
+        error.response?.data?.message ||
+          "Failed to start payment."
+      );
 
       setLoading(false);
     }
   };
 
+  // =========================
+  // EMPTY CART
+  // =========================
   if (cart.length === 0) {
     return (
-      <main className="min-h-screen bg-gray-100 flex items-center justify-center px-6">
-        <div className="bg-white p-8 rounded-2xl shadow text-center">
-          <h1 className="text-2xl font-bold mb-4">Your cart is empty</h1>
+      <main className="min-h-screen bg-gray-100 py-10 px-6">
+        <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow p-10 text-center">
+          <h1 className="text-3xl font-bold mb-6">
+            Your cart is empty
+          </h1>
 
           <button
             onClick={() => navigate("/")}
@@ -266,8 +306,10 @@ function Checkout() {
 
   return (
     <main className="min-h-screen bg-gray-100 py-10 px-6">
-      <div className="max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Checkout</h1>
+      <div className="max-w-7xl mx-auto">
+        <h1 className="text-3xl font-bold mb-8">
+          Checkout
+        </h1>
 
         {error && (
           <div className="bg-red-100 text-red-600 p-4 rounded-lg mb-6">
@@ -276,10 +318,18 @@ function Checkout() {
         )}
 
         <div className="grid lg:grid-cols-3 gap-8">
+          {/* =========================
+              SHIPPING FORM
+          ========================= */}
           <div className="lg:col-span-2 bg-white p-8 rounded-2xl shadow">
-            <h2 className="text-xl font-bold mb-6">Shipping Information</h2>
+            <h2 className="text-xl font-bold mb-6">
+              Shipping Information
+            </h2>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form
+              onSubmit={handleSubmit}
+              className="space-y-5"
+            >
               <input
                 type="text"
                 name="fullName"
@@ -341,8 +391,14 @@ function Checkout() {
                   className="w-full border p-3 rounded-lg"
                 />
               </div>
+
+              {/* =========================
+                  PAYMENT METHOD
+              ========================= */}
               <div className="border-t pt-6">
-                <h3 className="font-bold text-lg mb-4">Payment Method</h3>
+                <h3 className="font-bold text-lg mb-4">
+                  Payment Method
+                </h3>
 
                 <div className="space-y-3">
                   <label className="flex items-center gap-3 border p-4 rounded-lg cursor-pointer">
@@ -350,12 +406,20 @@ function Checkout() {
                       type="radio"
                       name="paymentMethod"
                       value="Razorpay"
-                      checked={paymentMethod === "Razorpay"}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      checked={
+                        paymentMethod === "Razorpay"
+                      }
+                      onChange={(e) =>
+                        setPaymentMethod(
+                          e.target.value
+                        )
+                      }
                     />
 
                     <div>
-                      <p className="font-semibold">Razorpay</p>
+                      <p className="font-semibold">
+                        Razorpay
+                      </p>
 
                       <p className="text-sm text-gray-500">
                         Pay securely online
@@ -368,12 +432,20 @@ function Checkout() {
                       type="radio"
                       name="paymentMethod"
                       value="COD"
-                      checked={paymentMethod === "COD"}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      checked={
+                        paymentMethod === "COD"
+                      }
+                      onChange={(e) =>
+                        setPaymentMethod(
+                          e.target.value
+                        )
+                      }
                     />
 
                     <div>
-                      <p className="font-semibold">Cash on Delivery</p>
+                      <p className="font-semibold">
+                        Cash on Delivery
+                      </p>
 
                       <p className="text-sm text-gray-500">
                         Pay when your order arrives
@@ -382,26 +454,35 @@ function Checkout() {
                   </label>
                 </div>
               </div>
+
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full bg-black text-white py-4 rounded-xl hover:bg-gray-800 transition disabled:opacity-50"
               >
                 {loading
-  ? "Processing..."
-  : paymentMethod === "COD"
-  ? "Place Order"
-  : `Pay ₹${totalPrice}`}
+                  ? "Processing..."
+                  : paymentMethod === "COD"
+                  ? "Place Order"
+                  : `Pay ₹${totalPrice}`}
               </button>
             </form>
           </div>
 
+          {/* =========================
+              ORDER SUMMARY
+          ========================= */}
           <div className="bg-white p-6 rounded-2xl shadow h-fit">
-            <h2 className="text-xl font-bold mb-6">Order Summary</h2>
+            <h2 className="text-xl font-bold mb-6">
+              Order Summary
+            </h2>
 
             <div className="space-y-4">
               {cart.map((item) => (
-                <div key={item._id} className="flex gap-3">
+                <div
+                  key={item._id}
+                  className="flex gap-3"
+                >
                   <img
                     src={item.image}
                     alt={item.name}
@@ -409,21 +490,24 @@ function Checkout() {
                   />
 
                   <div className="flex-1">
-                    <p className="font-semibold">{item.name}</p>
+                    <p className="font-semibold">
+                      {item.name}
+                    </p>
 
                     <p className="text-sm text-gray-500">
                       Qty: {item.quantity}
                     </p>
                   </div>
 
-                  <p className="font-semibold">₹{item.price * item.quantity}</p>
+                  <p className="font-semibold">
+                    ₹{item.price * item.quantity}
+                  </p>
                 </div>
               ))}
             </div>
 
             <div className="border-t mt-6 pt-6 flex justify-between text-xl font-bold">
               <span>Total</span>
-
               <span>₹{totalPrice}</span>
             </div>
 
@@ -438,3 +522,4 @@ function Checkout() {
 }
 
 export default Checkout;
+
