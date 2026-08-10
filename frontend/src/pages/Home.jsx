@@ -38,30 +38,43 @@ function Home() {
   });
 
   return (
-    <main className="min-h-screen bg-gray-100">
-      {/* Hero Section */}
-      <section className="bg-black text-white py-20 px-6">
-        <div className="max-w-7xl mx-auto">
-          <p className="text-gray-400 mb-3">
+    <main className="bg-gray-50 min-h-screen">
+
+      {/* ================= HERO ================= */}
+      <section className="bg-black text-white">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 py-20 sm:py-24 md:py-28">
+
+          <p className="text-gray-400 text-base sm:text-lg mb-4">
             Welcome to ShopEase
           </p>
 
-          <h1 className="text-4xl md:text-6xl font-bold max-w-3xl">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold leading-tight max-w-3xl">
             Everything you need, all in one place.
           </h1>
 
-          <p className="text-gray-400 mt-5 max-w-xl">
+          <p className="text-gray-400 text-base sm:text-lg mt-5 max-w-xl leading-relaxed">
             Discover quality products at great prices.
           </p>
+
         </div>
       </section>
 
-      {/* Products Section */}
-      <section className="max-w-7xl mx-auto px-6 py-12">
-        <div className="flex flex-col md:flex-row justify-between gap-4 mb-8">
-          <h2 className="text-3xl font-bold">
+      {/* ================= PRODUCTS ================= */}
+      <section className="max-w-7xl mx-auto px-5 sm:px-6 py-10 sm:py-12">
+
+        {/* Heading */}
+        <div className="mb-6 sm:mb-8">
+          <h2 className="text-3xl sm:text-4xl font-bold">
             Featured Products
           </h2>
+
+          <p className="text-gray-500 mt-2 text-sm sm:text-base">
+            Explore our latest products
+          </p>
+        </div>
+
+        {/* ================= FILTERS ================= */}
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-8">
 
           {/* Search */}
           <input
@@ -69,16 +82,14 @@ function Home() {
             placeholder="Search products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="border border-gray-300 rounded-lg px-4 py-3 w-full md:w-80 outline-none focus:ring-2 focus:ring-black"
+            className="w-full sm:flex-1 border border-gray-300 rounded-xl px-4 py-3.5 bg-white outline-none focus:ring-2 focus:ring-black focus:border-black transition"
           />
-        </div>
 
-        {/* Category Filter */}
-        <div className="mb-8">
+          {/* Category */}
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="border border-gray-300 rounded-lg px-4 py-3 bg-white"
+            className="w-full sm:w-56 border border-gray-300 rounded-xl px-4 py-3.5 bg-white outline-none focus:ring-2 focus:ring-black"
           >
             <option value="All">All Categories</option>
             <option value="Electronics">Electronics</option>
@@ -86,17 +97,28 @@ function Home() {
             <option value="Shoes">Shoes</option>
             <option value="Accessories">Accessories</option>
           </select>
+
         </div>
 
-        {/* Loading */}
+        {/* ================= RESULTS COUNT ================= */}
+        {!loading && (
+          <div className="mb-5 text-sm text-gray-500">
+            {filteredProducts.length}{" "}
+            {filteredProducts.length === 1 ? "product" : "products"} found
+          </div>
+        )}
+
+        {/* ================= LOADING ================= */}
         {loading ? (
-          <div className="text-center py-20">
+          <div className="flex justify-center items-center py-20">
             <p className="text-gray-500">
               Loading products...
             </p>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-20">
+          
+          /* ================= NO PRODUCTS ================= */
+          <div className="bg-white rounded-2xl border border-gray-200 text-center py-16 px-5">
             <h3 className="text-xl font-semibold">
               No products found
             </h3>
@@ -104,56 +126,78 @@ function Home() {
             <p className="text-gray-500 mt-2">
               Try another search or category.
             </p>
+
+            <button
+              onClick={() => {
+                setSearch("");
+                setCategory("All");
+              }}
+              className="mt-5 bg-black text-white px-5 py-2.5 rounded-lg"
+            >
+              Clear Filters
+            </button>
           </div>
+
         ) : (
-          /* Product Grid */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+          /* ================= PRODUCT GRID ================= */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+
             {filteredProducts.map((product) => (
               <div
                 key={product._id}
-                className="bg-white rounded-2xl shadow-sm hover:shadow-xl transition overflow-hidden"
+                className="bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-xl transition duration-300"
               >
+
                 {/* Product Image */}
                 <Link to={`/product/${product._id}`}>
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="w-full h-56 object-cover hover:scale-105 transition duration-300"
-                  />
+                  <div className="overflow-hidden bg-gray-100">
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      className="w-full h-52 sm:h-56 object-cover hover:scale-105 transition duration-300"
+                    />
+                  </div>
                 </Link>
 
                 {/* Product Info */}
-                <div className="p-5">
-                  <p className="text-sm text-gray-500">
+                <div className="p-4 sm:p-5">
+
+                  <p className="text-xs sm:text-sm text-gray-500">
                     {product.category}
                   </p>
 
                   <Link
                     to={`/product/${product._id}`}
-                    className="font-semibold text-lg mt-1 block hover:underline"
+                    className="font-semibold text-lg mt-1 block hover:underline line-clamp-1"
                   >
                     {product.name}
                   </Link>
 
-                  <p className="text-gray-500 text-sm mt-2 line-clamp-2">
+                  <p className="text-gray-500 text-sm mt-2 line-clamp-2 min-h-[40px]">
                     {product.description}
                   </p>
 
-                  <div className="flex justify-between items-center mt-5">
-                    <span className="text-xl font-bold">
+                  {/* Price + Cart */}
+                  <div className="flex items-center justify-between gap-3 mt-5">
+
+                    <span className="text-xl font-bold whitespace-nowrap">
                       ₹{product.price}
                     </span>
 
                     <button
                       onClick={() => addToCart(product)}
-                      className="bg-black text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition"
+                      className="bg-black text-white px-3 sm:px-4 py-2.5 rounded-lg text-sm sm:text-base hover:bg-gray-800 transition whitespace-nowrap"
                     >
                       Add to Cart
                     </button>
+
                   </div>
+
                 </div>
               </div>
             ))}
+
           </div>
         )}
       </section>
